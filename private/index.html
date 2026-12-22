@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142a27">
+  <title>CCash · Moneytering</title>
+  <link rel="icon" type="image/png" href="/ccash-logo.png">
+  <link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/components.css"><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><img class="logo" src="/ccash-logo.png" width="44" height="44" alt="CCash logo"><div>CCash<small>Moneytering</small></div></div>
+    <div class="profile-switch" role="group" aria-label="Finance profile">
+      <a href="/?profile=me" data-profile="me"><span class="lucide i-wallet" aria-hidden="true"></span>Ann</a>
+      <a href="/?profile=wife" data-profile="wife"><span class="lucide i-wallet" aria-hidden="true"></span>Real</a>
+      <a href="/?profile=household" data-profile="household"><span class="lucide i-wallet" aria-hidden="true"></span>Household</a>
+    </div>
+    <nav aria-label="Main navigation">
+      <button data-page="overview" class="active"><span class="lucide i-layout-dashboard" aria-hidden="true"></span><span>Dashboard</span></button>
+      <button data-page="transactions"><span class="lucide i-arrow-left-right" aria-hidden="true"></span><span>Transactions</span></button>
+      <button data-page="accounts"><span class="lucide i-wallet" aria-hidden="true"></span><span>Accounts</span></button>
+      <button data-page="budgets"><span class="lucide i-target" aria-hidden="true"></span><span>Budgets</span></button>
+      <button data-page="shopping"><span class="lucide i-shopping-cart" aria-hidden="true"></span><span>Shopping List</span></button>
+      <button data-page="notes"><span class="lucide i-receipt-text" aria-hidden="true"></span><span>Notes &amp; Reminders</span></button>
+    </nav>
+    <div class="side-bottom"><span class="lucide i-lock-keyhole" aria-hidden="true"></span> Private workspace<br><small>Stored on this device</small></div>
+  </aside>
+  <button class="scrim-local" id="scrim" aria-label="Close navigation" hidden></button><main>
+    <header><div class="heading"><button id="menu-toggle" aria-label="Open navigation" aria-expanded="false"><span class="lucide i-menu" aria-hidden="true"></span></button><div><h1 id="title">Dashboard</h1><span class="muted" id="profile-name">Ann</span></div></div><div class="header-actions"><label class="theme-label"><span class="lucide i-palette" aria-hidden="true"></span> Appearance <select id="theme" aria-label="Appearance"><option value="light">Light</option><option value="dark">Dark</option><option value="custom">Custom</option></select></label><input type="color" id="accent" aria-label="Custom accent" value="#0071e3" hidden>
+      <button id="add" class="primary"><span class="lucide i-plus" aria-hidden="true"></span><span id="add-label">Add transaction</span></button></div></header>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <section id="content"></section>
+    <footer><span>Manual edition · Local storage</span><div>
+      <form class="logout-form" method="post" action="/api/access"><input type="hidden" name="action" value="logout"><button type="submit">Sign out</button></form>
+      <button id="export"><span class="lucide i-download" aria-hidden="true"></span>Export backup</button><button id="import"><span class="lucide i-upload" aria-hidden="true"></span>Restore backup</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </div></footer>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialog-title"><form id="form"><h2 id="dialog-title"></h2><div id="fields"></div>
+    <p id="form-error" role="alert"></p><div class="actions"><button type="button" id="cancel"><span class="lucide i-x" aria-hidden="true"></span>Cancel</button>
+    <button type="submit" class="primary"><span class="lucide i-check" aria-hidden="true"></span>Save</button></div></form></dialog>
+  <script type="module" src="/app.mjs"></script>
+</body>
+</html>
+
+
+

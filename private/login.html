@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sign in · CCash</title>
+  <link rel="icon" type="image/png" href="/ccash-logo.png">
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/login.css">
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <div class="login-brand"><img src="/ccash-logo.png" width="56" height="56" alt="CCash logo"><div><strong>CCash</strong><small>Moneytering</small></div></div>
+    <h1>Sign in</h1>
+    <p>Access your private finance workspace.</p>
+    <form method="post" action="/api/access">
+      <input type="hidden" name="returnTo" value="{{RETURN_TO}}">
+      <label>Username<input name="username" autocomplete="username" required autofocus></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <p class="login-error" role="alert">{{LOGIN_ERROR}}</p>
+      <button type="submit">Sign in</button>
+    </form>
+  </main>
+</body>
+</html>

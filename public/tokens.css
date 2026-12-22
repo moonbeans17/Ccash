@@ -1,0 +1,110 @@
+/* web-app-design · tokens
+   Every colour, size and depth a web system needs. Components read these names only, so changing a theme
+   is changing this file. Light on :root, dark on <html data-theme="dark">, user colours on <html data-look="custom">. */
+
+:root {
+  /* surfaces, back to front: page → working area → raised card */
+  --bg: #f5f5f7;                 /* behind everything */
+  --canvas: #fbfbfd;             /* the main working area (a canvas, a board) */
+  --surface: #ffffff;            /* cards, menus, dialogs */
+
+  /* text */
+  --label: #1d1d1f;              /* running text: always the full ink */
+  --secondary: #6e6e73;          /* notes, captions, column headers */
+  --tertiary: #86868b;           /* hints, disabled, small numbers */
+
+  /* quiet greys for controls and dividers (translucent, so they work on any surface) */
+  --separator: rgba(60, 60, 67, .14);
+  --fill: rgba(120, 120, 128, .12);      /* resting control: field, pill, segmented track */
+  --fill-2: rgba(120, 120, 128, .2);     /* hovered or selected control */
+
+  /* ONE tint: the colour of what you can act on */
+  --tint: #0071e3;
+  --tint-soft: rgba(0, 113, 227, .1);    /* a free/available slot, a selected row */
+  --tint-strong: rgba(0, 113, 227, .22); /* a strong highlight */
+
+  /* status (use sparingly, never as decoration) */
+  --red: #d70015;                /* destructive, errors */
+  --green: #248a3d;              /* success, "on" toggles */
+  --orange: #b25000;             /* warnings, missing data */
+  --profile-ann: #b91c1c;
+  --profile-real: #16743b;
+  --profile-ink: #161616;
+  --priority-low-bg: #fde68a;
+  --priority-low-ink: #713f12;
+  --priority-medium-bg: #bfdbfe;
+  --priority-medium-ink: #1e40af;
+  --priority-high-bg: #fecaca;
+  --priority-high-ink: #991b1b;
+
+  /* materials: translucent layers that float over content */
+  --material: rgba(246, 246, 248, .72);        /* toolbar */
+  --material-thick: rgba(250, 250, 252, .86);  /* drawer, menus, floating pills */
+  --sidebar-bg: rgba(236, 236, 240, .8);       /* the heaviest material: structure */
+
+  /* shape and depth */
+  --radius: 12px;                /* cards, dialogs, tiles */
+  --radius-sm: 8px;              /* fields, icon buttons, menu rows */
+  --shadow-card: 0 0 0 .5px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);   /* a card at rest: an edge, not a shadow */
+  --shadow-float: 0 1px 2px rgba(0,0,0,.06), 0 12px 32px rgba(0,0,0,.12); /* only what truly floats */
+
+  /* layout */
+  --sidebar: 232px;
+  --drawer: 340px;
+  --toolbar-h: 56px;
+  --gap: 16px;                   /* THE rhythm: insets, card padding, table cell sides */
+
+  /* type: the platform's own font; sizes used across the system */
+  --font: system-ui, -apple-system, "SF Pro Text", "Segoe UI", sans-serif;
+  --fs-caption: 11px;            /* group labels, menu labels */
+  --fs-small: 12px;              /* secondary lines, chips */
+  --fs-body: 13px;               /* everything by default */
+  --fs-strong: 15px;             /* card titles, names, buttons on sign-in */
+  --fs-title: 17px;              /* toolbar title, section titles */
+  --fs-drawer: 20px;             /* drawer heading */
+  --fs-page: 28px;               /* page heading */
+  --fs-hero: 48px;               /* one big number on a dashboard */
+
+  /* motion */
+  --ease-out: cubic-bezier(.32, .72, 0, 1);    /* panels and sheets arriving */
+  --ease-pop: cubic-bezier(.2, .8, .2, 1);     /* dialogs and cards popping in */
+  --ease-bounce: cubic-bezier(.3, 1.5, .5, 1); /* a small overshoot when something lands */
+
+  /* user colours (Custom theme). Literal on purpose: [data-look=custom] sets --tint from it. */
+  --c-tint: #0071e3;
+
+  font: var(--fs-body)/1.38 var(--font);
+  letter-spacing: -0.003em;
+  color: var(--label);
+  -webkit-font-smoothing: antialiased;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --profile-ink: #ffffff;
+  --bg: #000; --canvas: #1c1c1e; --surface: #2c2c2e;
+  --label: #f5f5f7; --secondary: #98989d; --tertiary: #7c7c82;
+  --separator: rgba(84, 84, 88, .55); --fill: rgba(120, 120, 128, .28); --fill-2: rgba(120, 120, 128, .4);
+  --tint: #0a84ff; --tint-soft: rgba(10, 132, 255, .16); --tint-strong: rgba(10, 132, 255, .34);
+  --red: #ff453a; --green: #30d158; --orange: #ffb340;
+  --material: rgba(36, 36, 38, .72); --material-thick: rgba(44, 44, 46, .88); --sidebar-bg: rgba(28, 28, 30, .82);
+  --shadow-card: 0 0 0 .5px rgba(255,255,255,.06);
+  --shadow-float: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px rgba(0,0,0,.5);
+}
+
+/* Custom theme: the user's picks replace the tint and the "available" colour everywhere */
+[data-look="custom"] {
+  --tint: var(--c-tint);
+  --tint-soft: color-mix(in srgb, var(--c-tint) 14%, transparent);
+  --tint-strong: color-mix(in srgb, var(--c-tint) 30%, transparent);
+}
+
+/* people who ask for less: solid surfaces, stronger edges */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --material: #f5f5f7; --material-thick: #fafafc; --sidebar-bg: #ececf0; }
+  [data-theme="dark"] { --material: #242426; --material-thick: #2c2c2e; --sidebar-bg: #1c1c1e; }
+}
+@media (prefers-contrast: more) {
+  :root { --separator: rgba(60, 60, 67, .36); --secondary: #4f4f54; }
+  [data-theme="dark"] { --separator: rgba(160, 160, 166, .6); --secondary: #b8b8bd; }
+}

@@ -1,0 +1,8 @@
+{
+  "outputDirectory": "public",
+  "functions": { "api/access.mjs": { "includeFiles": "private/**" } },
+  "rewrites": [
+    { "source": "/", "destination": "/api/access" },
+    { "source": "/index.html", "destination": "/api/access" }
+  ]
+}
