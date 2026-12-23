@@ -1,4 +1,4 @@
-import { get, head, put, BlobPreconditionFailedError } from '@vercel/blob';
+import { get, head, put, BlobPreconditionFailedError, BlobNotFoundError } from '@vercel/blob';
 import { validSession, cookie } from './access.mjs';
 import { validateLedger } from '../public/ledger.mjs';
 
@@ -19,9 +19,11 @@ export default {
     if (request.method!=='GET' && request.method!=='PUT') return reply({error:'Method not allowed.'},405);
     try {
       if (request.method==='GET') {
+        let metadata;
+        try { metadata=await head(path); }
+        catch (error) { if (error instanceof BlobNotFoundError) return reply({data:{},revision:null}); throw error; }
         const result=await get(path,{access:'private',useCache:false});
-        if (!result) return reply({data:{},revision:null});
-        const metadata=await head(path);
+        if (!result || (await head(path)).etag!==metadata.etag) return reply({error:'Workspace changed during read.'},409);
         const data=validateWorkspace(await new Response(result.stream).json());
         return reply({data,revision:metadata.etag});
       }
