@@ -1,4 +1,4 @@
-import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
+import { get, head, put, BlobPreconditionFailedError } from '@vercel/blob';
 import { validSession, cookie } from './access.mjs';
 import { validateLedger } from '../public/ledger.mjs';
 
@@ -21,8 +21,9 @@ export default {
       if (request.method==='GET') {
         const result=await get(path,{access:'private',useCache:false});
         if (!result) return reply({data:{},revision:null});
+        const metadata=await head(path);
         const data=validateWorkspace(await new Response(result.stream).json());
-        return reply({data,revision:result.blob.etag});
+        return reply({data,revision:metadata.etag});
       }
       if (request.headers.get('origin')!==new URL(request.url).origin) return reply({error:'Forbidden.'},403);
       if (!request.headers.get('content-type')?.startsWith('application/json')) return reply({error:'Unsupported content.'},415);
