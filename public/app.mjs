@@ -32,13 +32,15 @@ function applyWorkspace(data, etag) {
 async function readCloud() {
   const response = await fetch('/api/ledger', {cache:'no-store'});
   if (!response.ok) throw new Error(response.status===401?'Sign in again to sync your finances.':'Cloud sync unavailable. Try reloading.');
-  return {data:await response.json(),etag:response.headers.get('etag')};
+  const payload=await response.json();
+  return {data:payload.data,etag:payload.revision};
 }
 async function writeCloud(data, etag) {
-  const response = await fetch('/api/ledger',{method:'PUT',headers:{'Content-Type':'application/json',...(etag?{'If-Match':etag}:{'If-None-Match':'*'})},body:JSON.stringify(data)});
-  if (response.status===409) throw new Error('Another device changed the data. Reload the page and try again.');
+  const response = await fetch('/api/ledger',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data,revision:etag})});
+  if (response.status===409) return false;
   if (!response.ok) throw new Error('Could not save to the cloud. Please try again.');
-  applyWorkspace(data,response.headers.get('etag'));
+  applyWorkspace(data,(await response.json()).revision);
+  return true;
 }
 async function refreshCloud(migrate=false) {
   if (saving || $('#dialog').open) return;
@@ -50,7 +52,9 @@ async function refreshCloud(migrate=false) {
     if (migrate) for (const id of profiles) {
       if (!Object.hasOwn(data,id) && deviceLedgers[id] && hasData(deviceLedgers[id])) next[id]=deviceLedgers[id];
     }
-    if (Object.keys(next).length!==Object.keys(data).length) await writeCloud(next,etag);
+    if (Object.keys(next).length!==Object.keys(data).length) {
+      if (!await writeCloud(next,etag)) throw new Error('Cloud changed during migration. Reload to sync.');
+    }
     else applyWorkspace(data,etag);
     notice('Synced across devices.');
     $('#device-backup').hidden = !deviceLedgers[profile] || !hasData(deviceLedgers[profile]);
@@ -67,8 +71,8 @@ $('#profile-name').textContent = profileName;
 document.title = `CCash · ${profileName}`;
 if (profile==='household') document.querySelectorAll('nav button').forEach(b=>b.hidden=!['overview','shopping','notes'].includes(b.dataset.page));
 let page = 'overview', month = today().slice(0,7), period = 'monthly', search = '', editing = null;
-const money = n => new Intl.NumberFormat('en-PH', { style:'currency', currency:'PHP' }).format(n/100);
-const decimal = n => (n/100).toFixed(2);
+const money = n => new Intl.NumberFormat('en-PH', { style:'currency', currency:'PHP', maximumFractionDigits:0, minimumFractionDigits:0 }).format(n/100);
+const decimal = n => String(n/100);
 const notice = s => { $('#notice').textContent = s; };
 function readProfile(id) {
   return workspace[id] || (!storageOK && deviceLedgers[id]) || emptyLedger();
@@ -90,7 +94,14 @@ async function save(next) {
   if (!storageOK) throw new Error('Cloud data is unavailable. Reload before saving.');
   if (saving) throw new Error('A sync is in progress. Please try again.');
   saving=true;
-  try { await writeCloud({...workspace,[profile]:next},revision); }
+  try {
+    if (await writeCloud({...workspace,[profile]:next},revision)) return;
+    const latest=await readCloud();
+    const dependencies=profile==='household'?profiles:[profile,'household'];
+    if (dependencies.some(id=>JSON.stringify(workspace[id])!==JSON.stringify(latest.data[id])) || !await writeCloud({...latest.data,[profile]:next},latest.etag)) {
+      throw new Error('A related record changed on another device. Refresh before trying again.');
+    }
+  }
   finally { saving=false; }
 }
 const copy = () => structuredClone(ledger);

@@ -20,23 +20,27 @@ export default {
     try {
       if (request.method==='GET') {
         const result=await get(path,{access:'private',useCache:false});
-        if (!result) return reply({});
+        if (!result) return reply({data:{},revision:null});
         const data=validateWorkspace(await new Response(result.stream).json());
-        return reply(data,200,result.blob.etag);
+        return reply({data,revision:result.blob.etag});
       }
       if (request.headers.get('origin')!==new URL(request.url).origin) return reply({error:'Forbidden.'},403);
       if (!request.headers.get('content-type')?.startsWith('application/json')) return reply({error:'Unsupported content.'},415);
-      const etag=request.headers.get('if-match');
-      if (!etag && request.headers.get('if-none-match')!=='*') return reply({error:'Version required.'},428);
+
       const body=await request.text();
       if (Buffer.byteLength(body)>4_000_000) return reply({error:'Workspace is too large.'},413);
-      let data;
-      try { data=validateWorkspace(JSON.parse(body)); }
+      let data, etag;
+      try {
+        const payload=JSON.parse(body);
+        if (payload.revision!==null && (typeof payload.revision!=='string'||!payload.revision)) throw new Error('Invalid revision.');
+        etag=payload.revision;
+        data=validateWorkspace(payload.data);
+      }
       catch { return reply({error:'Invalid workspace.'},400); }
       if (!etag && await get(path,{access:'private',useCache:false})) return reply({error:'Workspace changed.'},409);
       try {
         const saved=await put(path,JSON.stringify(data),{access:'private',contentType:'application/json',allowOverwrite:!!etag,addRandomSuffix:false,...(etag?{ifMatch:etag}:{})});
-        return reply({ok:true},200,saved.etag);
+        return reply({ok:true,revision:saved.etag});
       } catch (error) {
         if (error instanceof BlobPreconditionFailedError || (!etag && await get(path,{access:'private',useCache:false}))) return reply({error:'Workspace changed.'},409);
         throw error;
