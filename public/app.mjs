@@ -519,6 +519,26 @@ $('#file').onchange=async e=>{
   } catch(err) { notice('Restore failed: '+err.message); }
   e.target.value='';
 };
+const root = document.documentElement;
+function applyAppearance(theme) {
+  root.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+  $('#theme-toggle').setAttribute('aria-checked',String(theme==='dark'));
+  $('#theme-toggle').title=theme==='dark'?'Switch to light mode':'Switch to dark mode';
+  $('meta[name="theme-color"]').content=theme==='dark'?'#1c1c1e':'#f2f2f7';
+  const color = theme === 'dark' ? '#0a84ff' : '#0071e3';
+  const rgb = color.slice(1).match(/../g).map(x => parseInt(x,16)/255).map(x => x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+  const luminance = .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+  root.style.setProperty('--accent-ink', luminance > .179 ? '#000' : '#fff');
+}
+const appearance = { theme: 'light' };
+try { Object.assign(appearance, JSON.parse(localStorage.getItem('moneymatter-appearance') || '{}')); } catch {}
+if (!['light','dark'].includes(appearance.theme)) appearance.theme='light';
+applyAppearance(appearance.theme);
+$('#theme-toggle').addEventListener('click',()=>{
+  appearance.theme=appearance.theme==='dark'?'light':'dark';
+  applyAppearance(appearance.theme);
+  try { localStorage.setItem('moneymatter-appearance',JSON.stringify(appearance)); } catch {}
+});
 render();
 $('#device-backup').hidden = !deviceLedgers[profile] || !hasData(deviceLedgers[profile]);
 notice('Connecting to private cloud storage…');
@@ -526,34 +546,6 @@ await refreshCloud(true);
 window.addEventListener('focus',()=>refreshCloud());
 document.addEventListener('visibilitychange',()=>{if (!document.hidden) refreshCloud();});
 
-
-
-const root = document.documentElement;
-function applyAppearance(theme, accent) {
-  root.dataset.theme = theme === 'dark' ? 'dark' : 'light';
-  root.dataset.look = theme === 'custom' ? 'custom' : 'default';
-  if (/^#[0-9a-f]{6}$/i.test(accent)) root.style.setProperty('--c-tint', accent);
-  document.querySelector('#theme').value = theme;
-  document.querySelector('#accent').value = accent;
-  document.querySelector('#accent').hidden = theme !== 'custom';
-  const color = theme === 'custom' ? accent : theme === 'dark' ? '#0a84ff' : '#0071e3';
-  const rgb = color.slice(1).match(/../g).map(x => parseInt(x,16)/255).map(x => x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
-  const luminance = .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
-  root.style.setProperty('--accent-ink', luminance > .179 ? '#000' : '#fff');
-}
-const appearance = { theme: 'light', accent: '#0071e3' };
-try { Object.assign(appearance, JSON.parse(localStorage.getItem('moneymatter-appearance') || '{}')); } catch {}
-if (!['light','dark','custom'].includes(appearance.theme)) appearance.theme='light';
-if (!/^#[0-9a-f]{6}$/i.test(appearance.accent)) appearance.accent='#0071e3';
-applyAppearance(appearance.theme, appearance.accent);
-function changeAppearance() {
-  appearance.theme=document.querySelector('#theme').value;
-  appearance.accent=document.querySelector('#accent').value;
-  applyAppearance(appearance.theme,appearance.accent);
-  try { localStorage.setItem('moneymatter-appearance',JSON.stringify(appearance)); } catch {}
-}
-document.querySelector('#theme').addEventListener('change',changeAppearance);
-document.querySelector('#accent').addEventListener('input',changeAppearance);
 function closeMenu() {
   document.querySelector('#sidebar').classList.remove('open');
   document.querySelector('#scrim').hidden=true;

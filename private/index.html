@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#142a27">
+  <meta name="theme-color" content="#f2f2f7">
   <title>CCash · Moneytering</title>
   <link rel="icon" type="image/png" href="/ccash-logo.png">
-  <link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/components.css"><link rel="stylesheet" href="/style.css?v=2">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/components.css"><link rel="stylesheet" href="/style.css?v=3">
 </head>
 <body>
   <aside class="sidebar" id="sidebar">
@@ -27,7 +29,7 @@
     <div class="side-bottom"><span class="lucide i-lock-keyhole" aria-hidden="true"></span> Private workspace<br><small>Synced across devices</small></div>
   </aside>
   <button class="scrim-local" id="scrim" aria-label="Close navigation" hidden></button><main>
-    <header><div class="heading"><button id="menu-toggle" aria-label="Open navigation" aria-expanded="false"><span class="lucide i-menu" aria-hidden="true"></span></button><div><h1 id="title">Dashboard</h1><span class="muted" id="profile-name">Ann</span></div></div><div class="header-actions"><label class="theme-label"><span class="lucide i-palette" aria-hidden="true"></span> Appearance <select id="theme" aria-label="Appearance"><option value="light">Light</option><option value="dark">Dark</option><option value="custom">Custom</option></select></label><input type="color" id="accent" aria-label="Custom accent" value="#0071e3" hidden>
+    <header><div class="heading"><button id="menu-toggle" aria-label="Open navigation" aria-expanded="false"><span class="lucide i-menu" aria-hidden="true"></span></button><div><h1 id="title">Dashboard</h1><span class="muted" id="profile-name">Ann</span></div></div><div class="header-actions"><button id="theme-toggle" class="theme-toggle" type="button" role="switch" aria-label="Dark mode" aria-checked="false" title="Switch to dark mode"><span class="lucide i-sun" aria-hidden="true"></span><span class="lucide i-moon-star" aria-hidden="true"></span><span class="theme-thumb" aria-hidden="true"></span></button>
       <button id="add" class="primary"><span class="lucide i-plus" aria-hidden="true"></span><span id="add-label">Add transaction</span></button></div></header>
     <div id="notice" role="status" aria-live="polite"></div>
     <section id="content"></section>
@@ -40,7 +42,8 @@
   <dialog id="dialog" aria-labelledby="dialog-title"><form id="form"><h2 id="dialog-title"></h2><div id="fields"></div>
     <p id="form-error" role="alert"></p><div class="actions"><button type="button" id="cancel"><span class="lucide i-x" aria-hidden="true"></span>Cancel</button>
     <button type="submit" class="primary"><span class="lucide i-check" aria-hidden="true"></span>Save</button></div></form></dialog>
-  <script type="module" src="/app.mjs?v=9"></script>
+  <script type="module" src="/app.mjs?v=10"></script>
+  <script src="/pwa.js" defer></script>
 </body>
 </html>
 
