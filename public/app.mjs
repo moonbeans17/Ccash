@@ -268,7 +268,10 @@ function openForm(kind,id) {
   const select = (label,name,values,value) => `<label>${label}<select name="${name}">${options(values,value)}</select></label>`;
   const listMonth = value => `<p class="muted">Month: ${new Date(value+'-01T12:00:00').toLocaleDateString('en-PH',{month:'long',year:'numeric'})}</p>`;
   let fields='', title='';
-  if (kind==='shop' || kind==='purchase') {
+  if (kind==='choose-plan') {
+    title='Choose section';
+    fields='<div class="list-stack">'+groups.map(group=>`<button type="button" data-action="add-plan" data-id="${group}">${icon(groupIcons[group])}${group}</button>`).join('')+'</div>';
+  } else if (kind==='shop' || kind==='purchase') {
     const item=(ledger.shopping||[]).find(x=>x.id===id);
     title=kind==='purchase'?'Mark purchased':item?'Edit shopping item':'Add shopping item';
     fields=listMonth(item?.month||month)+field('Item name','name',item?.name||'','text','maxlength="120"')+
@@ -315,7 +318,8 @@ function openForm(kind,id) {
   } else if (kind==='plan') {
     const item=(ledger.plans||[]).find(p=>p.id===id);
     title=item?'Edit planner item':'Add planner item';
-    fields=select('Section','group',groups,item?.group||(groups.includes(id)?id:'Expenses'))+
+    editing.group=item?.group||id;
+    fields=`<p class="muted">Section: ${escape(editing.group)}</p>`+
       field('Name','name',item?.name||'','text','maxlength="120"')+
       field('Entry / payment date','date',item?.date||(!item?defaultDate():''),'date')+
       field('Planned amount','planned',decimal(item?.planned||0),'text','inputmode="decimal"')+
@@ -340,10 +344,14 @@ function openForm(kind,id) {
       field('Limit','amount',b?decimal(b.amount):'','text','inputmode="decimal"');
     if (b) fields=fields.replace('<select name="category">','<select name="category" disabled>');
   }
-  $('#dialog-title').textContent=title; $('#fields').innerHTML=fields; $('#form-error').textContent=''; $('#dialog').showModal();
+  $('#dialog-title').textContent=title; $('#fields').innerHTML=fields; $('#form-error').textContent='';
+  $('#form button[type=submit]').style.display=kind==='choose-plan'?'none':'';
+  if (!$('#dialog').open) $('#dialog').showModal();
+  else $('#fields input, #fields button')?.focus();
 }
 $('#form').addEventListener('submit',async e=>{
   e.preventDefault();
+  if (editing.kind==='choose-plan') return;
   try {
     const next=copy(), f=Object.fromEntries(new FormData(e.target)), {kind,id}=editing;
     if (kind==='shop' || kind==='purchase') {
@@ -381,7 +389,7 @@ $('#form').addEventListener('submit',async e=>{
     } else if (kind==='plan') {
       const existing=(next.plans||[]).find(p=>p.id===id);
       if (!validDate(f.date)) throw new Error('Choose the date this entry occurred.');
-      const item={id:existing?.id||crypto.randomUUID(),month:f.date.slice(0,7),date:f.date,group:f.group,name:f.name.trim(),planned:parseMoney(f.planned,true),actual:parseMoney(f.actual,true)};
+      const item={id:existing?.id||crypto.randomUUID(),month:f.date.slice(0,7),date:f.date,group:existing?.group||editing.group,name:f.name.trim(),planned:parseMoney(f.planned,true),actual:parseMoney(f.actual,true)};
       next.plans=(next.plans||[]).filter(p=>p.id!==item.id);
       next.plans.push(item);
     } else if (kind==='account') {
@@ -403,7 +411,7 @@ $('#form').addEventListener('submit',async e=>{
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button'); if (!b) return;
   if (b.dataset.page) { closeMenu(); page=b.dataset.page; notice(''); render(); return; }
-  if (b.id==='add') { openForm(page==='shopping'?'shop':page==='notes'?'note':profile==='household'?'bill':page==='overview'?'plan':page==='accounts'?'account':page==='budgets'?'budget':'tx'); return; }
+  if (b.id==='add') { openForm(page==='shopping'?'shop':page==='notes'?'note':profile==='household'?'bill':page==='overview'?'choose-plan':page==='accounts'?'account':page==='budgets'?'budget':'tx'); return; }
   if (b.id==='cancel') { $('#dialog').close(); return; }
   const [verb,kind]=(b.dataset.action||'').split('-'), id=b.dataset.id;
   if (kind==='period' && ['monthly','15','30'].includes(id)) { period=id; render(); return; }
