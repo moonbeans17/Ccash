@@ -61,7 +61,8 @@ export function validateLedger(d) {
     if (!b || !/^\d{4}-(0[1-9]|1[0-2])$/.test(b.month) || !categories.includes(b.category) ||
       !amount(b.amount) || b.amount <= 0 || budgetKeys.has(key) ||
       (b.purpose !== undefined && !text(b.purpose)) ||
-      (b.date !== undefined && (!validDate(b.date) || b.date.slice(0,7)!==b.month))) throw new Error('Invalid budget.');
+      (b.date !== undefined && (!validDate(b.date) || b.date.slice(0,7)!==b.month)) ||
+      ((b.paidDate !== undefined || b.paidAmount !== undefined) && (!validDate(b.paidDate) || !amount(b.paidAmount) || b.paidAmount<=0))) throw new Error('Invalid budget.');
     budgetKeys.add(key);
   }
   if (d.plans !== undefined) {
@@ -137,9 +138,10 @@ export function plannerRows(ledger, month, period = 'monthly') {
   const range = paydayRange(month, period);
   const rows = (ledger.plans || []).filter(p => p.date ? dateInRange(p.date, range) : period === 'monthly' && p.month === month);
   const existing = [];
-  for (const b of ledger.budgets.filter(b => period === 'monthly' && b.month === month)) {
-    const group = ['Bills', 'Housing'].includes(b.category) ? 'Bills' : 'Expenses';
-    existing.push({ group, name: b.purpose || b.category, date: b.date, planned: b.amount, actual: 0 });
+  for (const b of ledger.budgets) {
+    const planned=period==='monthly'&&b.month===month?b.amount:0;
+    const actual=dateInRange(b.paidDate,range)?b.paidAmount:0;
+    if (planned||actual) existing.push({group:'Expenses',name:b.purpose||b.category,date:actual?b.paidDate:b.date,planned,actual});
   }
   for (const t of ledger.transactions.filter(t => dateInRange(t.date, range))) {
     const group = t.type === 'income' ? 'Income' : ['Bills', 'Housing'].includes(t.category) ? 'Bills' : 'Expenses';

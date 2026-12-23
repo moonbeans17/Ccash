@@ -113,3 +113,17 @@ test('budget purpose and date are saved and legacy monthly budgets still work', 
   data.budgets[0].date='2027-01-01';
   assert.throws(()=>validateLedger(data));
 });
+
+test('paid budget counts once as an expense on its actual payment date', () => {
+  const data=emptyLedger();
+  data.budgets=[{month:'2026-12',category:'Housing',purpose:'House supplies',date:'2026-12-31',amount:50000,paidDate:'2027-01-05',paidAmount:45000}];
+  validateLedger(data);
+  assert.equal(plannerTotals(plannerRows(data,'2026-12'))[1].planned,50000);
+  assert.equal(plannerTotals(plannerRows(data,'2026-12'))[1].actual,0);
+  assert.equal(plannerTotals(plannerRows(data,'2026-12','30'))[1].actual,45000);
+  assert.equal(plannerTotals(plannerRows(data,'2027-01'))[1].actual,45000);
+  delete data.budgets[0].paidDate;
+  assert.throws(()=>validateLedger(data));
+  delete data.budgets[0].paidAmount;
+  assert.equal(plannerTotals(plannerRows(data,'2027-01'))[1].actual,0);
+});

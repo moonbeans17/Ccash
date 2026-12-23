@@ -1,4 +1,4 @@
-import { categories, emptyLedger, parseMoney, validateLedger, balance, totals, validDate, groups, plannerRows, plannerTotals, profileFromSearch, profileStorageKey, paydayRange, dateInRange, personalRowsWithBills, assignListMonths, monthlyList } from './ledger.mjs';
+import { categories, emptyLedger, parseMoney, validateLedger, balance, totals, validDate, groups, plannerRows, plannerTotals, profileFromSearch, profileStorageKey, paydayRange, dateInRange, personalRowsWithBills, assignListMonths, monthlyList } from './ledger.mjs?v=8';
 
 const $ = s => document.querySelector(s);
 const profile = profileFromSearch(window.location.search);
@@ -125,13 +125,14 @@ const sorted = tx => [...tx].sort((a,b)=>b.date.localeCompare(a.date));
 function budgetRows() {
   const budgets = ledger.budgets.filter(b=>b.month===month);
   return budgets.length ? budgets.map(b=>{
-    const spent = monthTx().filter(t=>t.type==='expense' && t.category===b.category).reduce((s,t)=>s+t.amount,0);
+    const spent = (b.paidAmount||0)+monthTx().filter(t=>t.type==='expense' && t.category===b.category).reduce((s,t)=>s+t.amount,0);
     const percent = Math.min(100, Math.round(spent/b.amount*100));
-    return `<div class="row"><div style="width:100%"><div class="panel-head"><strong>${escape(b.category)}</strong><span class="muted">${percent}%</span></div>
+    return `<div class="row"><div style="width:100%"><div class="panel-head"><strong>${escape(b.category==='Housing'?'House':b.category)}</strong><span class="muted">${percent}%</span></div>
       ${b.purpose?`<span>${escape(b.purpose)}</span>`:''}${b.date?`<span class="entry-date">${shortDate(b.date)}</span>`:''}
       <div class="progress"><span style="width:${percent}%;background:${spent>b.amount?'var(--red)':'var(--green)'}"></span></div>
       <span class="muted">${money(spent)} of ${money(b.amount)}</span>
-      <div>${action('edit-budget',b.category,'Edit')} ${action('delete-budget',b.category,'Delete')}</div></div></div>`;
+      ${b.paidDate?`<span class="entry-date">Paid · ${money(b.paidAmount)} · ${shortDate(b.paidDate)}</span>`:''}
+      <div>${b.paidDate?`<button type="button" data-action="undo-budget" data-id="${escape(b.category)}">Undo payment</button>`:`<button type="button" class="primary" data-action="pay-budget" data-id="${escape(b.category)}">${icon('check')}Mark paid</button>`} ${action('edit-budget',b.category,'Edit')} ${action('delete-budget',b.category,'Delete')}</div></div></div>`;
   }).join('') : empty('No budgets for this month yet.');
 }
 function chart() {
@@ -340,10 +341,17 @@ function openForm(kind,id) {
       field('Amount','amount',t?decimal(t.amount):'','text','inputmode="decimal"')+
       select('Account','accountId',ledger.accounts.map(a=>[a.id,a.name]),t?.accountId||ledger.accounts[0].id)+
       select('Category','category',categories,t?.category||'Other')+field('Date','date',t?.date||defaultDate(),'date');
+  } else if (kind==='budget-payment') {
+    const b=ledger.budgets.find(b=>b.month===month&&b.category===id);
+    title='Mark budget paid';
+    fields=`<p class="muted">${escape(b.purpose||b.category)}</p>`+
+      field('Paid amount','paidAmount',decimal(b.amount),'text','inputmode="decimal"')+
+      field('Payment date','paidDate',today(),'date')+
+      '<p class="muted">This records the payment in Expenses. Avoid recording the same payment twice.</p>';
   } else {
     const b=ledger.budgets.find(b=>b.month===month && b.category===id);
     title=b?'Edit budget':'Set monthly budget';
-    fields=select('Category','category',categories,b?.category||'Food')+
+    fields=select('Category','category',categories.map(c=>[c,c==='Housing'?'House':c]),b?.category||'Food')+
       field('For','purpose',b?.purpose||'','text','maxlength="120"')+
       field('Date','date',b?.date||(today().startsWith(month)?today():month+'-01'),'date',`min="${paydayRange(month,'monthly').start}" max="${paydayRange(month,'monthly').end}"`)+
       field('Limit','amount',b?decimal(b.amount):'','text','inputmode="decimal"');
@@ -404,12 +412,18 @@ $('#form').addEventListener('submit',async e=>{
       const t={id:id||crypto.randomUUID(),name:f.name.trim(),amount:parseMoney(f.amount),type:f.type,accountId:f.accountId,category:f.category,date:f.date};
       if (!validDate(t.date)) throw new Error('Choose a valid date.');
       next.transactions=next.transactions.filter(x=>x.id!==t.id); next.transactions.push(t);
+    } else if (kind==='budget-payment') {
+      const b=next.budgets.find(b=>b.month===editing.month&&b.category===id);
+      if (!b||b.paidDate) throw new Error('This budget has already been paid or removed.');
+      b.paidAmount=parseMoney(f.paidAmount);
+      b.paidDate=f.paidDate;
     } else {
       const category=id||f.category;
       if (!id && next.budgets.some(b=>b.month===month&&b.category===category)) throw new Error('A budget already exists for that category.');
+      const existing=next.budgets.find(b=>b.month===month&&b.category===category);
       next.budgets=next.budgets.filter(b=>!(b.month===month&&b.category===category));
       if (!validDate(f.date)||!f.date.startsWith(month)) throw new Error('Choose a date in the selected budget month.');
-      next.budgets.push({month,category,purpose:f.purpose.trim(),date:f.date,amount:parseMoney(f.amount)});
+      next.budgets.push({...existing,month,category,purpose:f.purpose.trim(),date:f.date,amount:parseMoney(f.amount)});
     }
     await save(next); $('#dialog').close(); notice('Saved.'); render();
   } catch(err) { $('#form-error').textContent=err.message; }
@@ -428,6 +442,15 @@ document.addEventListener('click',async e=>{
   }
   if (verb==='add' && kind==='plan') { openForm('plan',id); return; }
   if (verb==='pay' && kind==='bill') { openForm('payment',id); return; }
+  if (verb==='pay' && kind==='budget') { openForm('budget-payment',id); return; }
+  if (verb==='undo' && kind==='budget') {
+    try {
+      const next=copy(), b=next.budgets.find(b=>b.month===month&&b.category===id);
+      delete b.paidDate; delete b.paidAmount;
+      await save(next); notice('Payment removed.'); render();
+    } catch(err) { notice(err.message); }
+    return;
+  }
   if (verb==='buy' && kind==='shop') { openForm('purchase',id); return; }
   if (!kind) return;
   if (verb==='edit') { openForm(kind,id); return; }
