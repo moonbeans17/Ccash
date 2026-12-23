@@ -56,11 +56,13 @@ async function refreshCloud(migrate=false) {
       if (!await writeCloud(next,etag)) throw new Error('Cloud changed during migration. Reload to sync.');
     }
     else applyWorkspace(data,etag);
-    notice('Synced across devices.');
+    notice('');
+    $('#sync-status').textContent='Synced across devices.';
     $('#device-backup').hidden = !deviceLedgers[profile] || !hasData(deviceLedgers[profile]);
     render();
   } catch (err) {
     storageOK=false;
+    $('#sync-status').textContent='';
     notice(err.message);
   } finally { saving=false; }
 }
@@ -110,7 +112,7 @@ const options = (values, selected) => values.map(v => {
   return `<option value="${escape(value)}" ${value===selected?'selected':''}>${escape(label)}</option>`;
 }).join('');
 const monthTx = () => ledger.transactions.filter(t => t.date.startsWith(month));
-const monthPicker = () => `<input type="month" id="month" aria-label="Selected month" value="${month}">`;
+const monthPicker = () => `<label class="month-picker" title="${month}"><span aria-hidden="true">${new Date(month+'-01T12:00:00').toLocaleDateString('en-US',{month:'short'})}</span><input type="month" id="month" aria-label="Selected month" value="${month}"></label>`;
 const shortDate = date => new Date(date+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
 const rangeLabel = range => shortDate(range.start)+' – '+shortDate(range.end);
 const defaultDate = () => dateInRange(today(),paydayRange(month,period)) ? today() : paydayRange(month,period).start;
@@ -233,7 +235,15 @@ function notesPage() {
   return `${listMonthToolbar('Notes month')}<div class="household-cards"><div class="stat"><span>Pending reminders</span><strong>${notes.filter(n=>!n.done).length}</strong></div><div class="stat"><span>Completed</span><strong>${notes.filter(n=>n.done).length}</strong></div></div>
   <section class="panel"><h2>Notes &amp; reminders</h2><div class="list-stack">${[...notes].sort((a,b)=>Number(a.done)-Number(b.done)||(a.dueDate||'9999').localeCompare(b.dueDate||'9999')).map(n=>`<div class="row list-item"><div class="list-info"><label class="note-title"><input type="checkbox" data-note-id="${escape(n.id)}" ${n.done?'checked':''} aria-label="Mark ${escape(n.name)} complete"><strong>${escape(n.name)}</strong></label><span class="muted">${priorityBadge(n.priority)} · ${n.dueDate?shortDate(n.dueDate):'No due date'}${n.dueDate&&n.dueDate<today()&&!n.done?' · Overdue':''}</span>${n.body?`<p class="note-body">${escape(n.body)}</p>`:''}</div><div class="right">${action('edit-note',n.id,'Edit')} ${action('delete-note',n.id,'Delete')}</div></div>`).join('')||empty('No notes or reminders for this month.')}</div><p class="muted">Reminders appear here when you open CCash. They do not send background notifications.</p></section>`;
 }
+const mobileLayout = matchMedia('(max-width: 820px)');
+function alignQuickAdd() {
+  const toolbar=$('#content .planner-toolbar');
+  if (mobileLayout.matches && toolbar) toolbar.insertBefore($('#add'),toolbar.querySelector('.payday-tabs'));
+  else $('.header-actions').append($('#add'));
+}
+mobileLayout.addEventListener('change',alignQuickAdd);
 function render() {
+  $('.header-actions').append($('#add'));
   document.querySelectorAll('nav button').forEach(b=>{ b.classList.toggle('active',b.dataset.page===page); b.setAttribute('aria-current',b.dataset.page===page?'page':'false'); });
   $('#title').textContent = page==='shopping'?'Shopping List':page==='notes'?'Notes & Reminders':page==='budgets'?'Budget (Expenses)':profile==='household'?'Household':page==='overview'?'Dashboard':page[0].toUpperCase()+page.slice(1);
   $('#add-label').textContent = page==='shopping'?'Add item':page==='notes'?'Add note':profile==='household'?'Add shared bill':page==='accounts'?'Add account':page==='budgets'?'Set budget':page==='overview'?'Quick add':'Add transaction';
@@ -257,6 +267,7 @@ function render() {
     html = `<div class="filter-bar"><span class="muted">Budget month</span>${monthPicker()}</div><div class="panel"><h2>Category budgets</h2>${budgetRows()}</div>`;
   }
   $('#content').innerHTML = html;
+  alignQuickAdd();
 }
 function openForm(kind,id) {
   if (profile!=='household' && ['plan','tx'].includes(kind) && id && sharedPaymentLink(id,kind)) {
@@ -272,7 +283,7 @@ function openForm(kind,id) {
   let fields='', title='';
   if (kind==='choose-plan') {
     title='Choose section';
-    fields='<div class="list-stack">'+groups.map(group=>`<button type="button" data-action="add-plan" data-id="${group}">${icon(groupIcons[group])}${group}</button>`).join('')+'</div>';
+    fields='<div class="section-choices">'+groups.map(group=>`<button type="button" data-action="add-plan" data-id="${group}">${icon(groupIcons[group])}${group}</button>`).join('')+'</div>';
   } else if (kind==='shop' || kind==='purchase') {
     const item=(ledger.shopping||[]).find(x=>x.id===id);
     title=kind==='purchase'?'Mark purchased':item?'Edit shopping item':'Add shopping item';
@@ -429,6 +440,7 @@ $('#form').addEventListener('submit',async e=>{
   } catch(err) { $('#form-error').textContent=err.message; }
 });
 document.addEventListener('click',async e=>{
+  if (e.target.id==='month') { try { e.target.showPicker?.(); } catch {} return; }
   const b=e.target.closest('button'); if (!b) return;
   if (b.dataset.page) { closeMenu(); page=b.dataset.page; notice(''); render(); return; }
   if (b.id==='add') { openForm(page==='shopping'?'shop':page==='notes'?'note':profile==='household'?'bill':page==='overview'?'choose-plan':page==='accounts'?'account':page==='budgets'?'budget':'tx'); return; }
@@ -541,7 +553,7 @@ $('#theme-toggle').addEventListener('click',()=>{
 });
 render();
 $('#device-backup').hidden = !deviceLedgers[profile] || !hasData(deviceLedgers[profile]);
-notice('Connecting to private cloud storage…');
+$('#sync-status').textContent='Connecting to private cloud storage…';
 await refreshCloud(true);
 window.addEventListener('focus',()=>refreshCloud());
 document.addEventListener('visibilitychange',()=>{if (!document.hidden) refreshCloud();});

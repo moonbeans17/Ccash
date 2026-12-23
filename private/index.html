@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="/ccash-logo.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icon-192.png">
-  <link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/components.css"><link rel="stylesheet" href="/style.css?v=4">
+  <link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/components.css"><link rel="stylesheet" href="/style.css?v=5">
 </head>
 <body>
   <aside class="sidebar" id="sidebar">
@@ -33,6 +33,7 @@
       <button id="add" class="primary"><span class="lucide i-plus" aria-hidden="true"></span><span id="add-label">Add transaction</span></button></div></header>
     <div id="notice" role="status" aria-live="polite"></div>
     <section id="content"></section>
+    <div id="sync-status" role="status" aria-live="polite"></div>
     <footer><span>Manual edition · Philippine peso</span><div>
       <form class="logout-form" method="post" action="/api/access"><input type="hidden" name="action" value="logout"><button type="submit">Sign out</button></form>
       <button id="export"><span class="lucide i-download" aria-hidden="true"></span>Export backup</button><button id="device-backup" hidden>Export device backup</button><button id="import"><span class="lucide i-upload" aria-hidden="true"></span>Restore backup</button>
@@ -42,7 +43,7 @@
   <dialog id="dialog" aria-labelledby="dialog-title"><form id="form"><h2 id="dialog-title"></h2><div id="fields"></div>
     <p id="form-error" role="alert"></p><div class="actions"><button type="button" id="cancel"><span class="lucide i-x" aria-hidden="true"></span>Cancel</button>
     <button type="submit" class="primary"><span class="lucide i-check" aria-hidden="true"></span>Save</button></div></form></dialog>
-  <script type="module" src="/app.mjs?v=10"></script>
+  <script type="module" src="/app.mjs?v=11"></script>
   <script src="/pwa.js" defer></script>
 </body>
 </html>

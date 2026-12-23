@@ -34,6 +34,10 @@ h2 { font-size: var(--fs-title); margin: 0 0 var(--gap); }
 .theme-toggle[aria-checked="true"] .i-moon-star { opacity: 1; }
 .theme-toggle[aria-checked="true"] .theme-thumb { transform: translateX(-32px); background: #fafafa; }
 .filter-bar { display: flex; align-items: center; gap: 8px; margin-bottom: var(--gap); flex-wrap: wrap; }
+.month-picker { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 64px; height: 32px; border-radius: var(--radius-sm); background: var(--fill); cursor: pointer; }
+.month-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.month-picker:focus-within { outline: 2px solid var(--tint); outline-offset: 2px; }
+.section-choices { display: flex; flex-wrap: wrap; gap: 6px; }
 input,select { min-width: 0; border: 0; border-radius: var(--radius-sm); padding: 9px 12px; background: var(--fill); color: var(--label); min-height: 32px; }
 .planner-cards { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 12px; margin-bottom: var(--gap); }
 .stat,.planner-panel,.panel { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-card); overflow: hidden; min-width: 0; }
@@ -86,6 +90,7 @@ footer button { display: inline-flex; align-items: center; justify-content: cent
 .logout-form { display: flex; margin: 0; }
 .logout-form button { background: color-mix(in srgb, var(--red) 80%, #000); color: #fff; }
 #notice:not(:empty) { padding: 12px; background: var(--tint-soft); border-radius: var(--radius); margin-bottom: 12px; }
+#sync-status:not(:empty) { color: var(--secondary); font-size: var(--fs-small); margin: 12px 0 0; }
 dialog { inset: 0 0 0 auto; width: min(420px,100%); height: 100%; max-height: none; max-width: 100%; margin: 0; border: 0; border-radius: var(--radius) 0 0 var(--radius); background: var(--surface); color: var(--label); padding: 24px; box-shadow: var(--shadow-float); }
 dialog::backdrop { background: color-mix(in srgb,var(--label) 25%,transparent); }
 dialog label { display: grid; gap: 6px; margin: 12px 0; font-weight: 600; }
@@ -104,7 +109,9 @@ dialog label input,dialog label select { font-weight: 400; }
   header { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 12px; }
   .heading { min-width: 0; }
   .header-actions { display: contents; }
-  #add { grid-column: 1 / -1; justify-self: end; }
+  header #add { grid-column: 1 / -1; justify-self: end; }
+  .planner-toolbar #add { margin-left: auto; }
+  .month-picker { height: 44px; }
   .theme-toggle, .theme-toggle:hover, .theme-toggle[aria-checked="true"] { grid-column: 2; grid-row: 1; height: 44px; background: transparent; box-shadow: none; }
   .theme-toggle::before { content: ''; position: absolute; inset: 6px 0; border-radius: 999px; background: #e7e7e7; box-shadow: inset 0 2px 5px #0002; }
   .theme-toggle[aria-checked="true"]::before { background: #292929; }
