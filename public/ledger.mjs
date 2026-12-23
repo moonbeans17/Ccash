@@ -1,7 +1,7 @@
 export const categories = ['Housing', 'Food', 'Transport', 'Shopping', 'Health', 'Bills', 'Entertainment', 'Other'];
 export const groups = ['Income', 'Expenses', 'Bills', 'Savings', 'Debt'];
 export const currencies = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'PHP', 'INR', 'JPY', 'SGD', 'NZD'];
-export const emptyLedger = () => ({ version: 1, currency: 'USD', accounts: [], transactions: [], budgets: [] });
+export const emptyLedger = () => ({ version: 1, currency: 'PHP', accounts: [], transactions: [], budgets: [] });
 export function assignListMonths(ledger, fallbackMonth) {
   let changed=false;
   for (const items of [ledger.shopping,ledger.notes]) {
@@ -117,6 +117,7 @@ export function validateLedger(d) {
         (item.dueDate && !validDate(item.dueDate)) || typeof item.done!=='boolean') throw new Error('Invalid note.');
     }
   }
+  d.currency = 'PHP';
   return d;
 }
 export function balance(account, transactions) {

@@ -22,7 +22,7 @@ export function validSession(token,secret,now=Date.now()) {
   const expected=sign(expires+'.'+nonce,secret);
   return equal(Buffer.from(signature),Buffer.from(expected));
 }
-const cookie = (request) => (request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(COOKIE+'='))?.slice(COOKIE.length+1);
+export const cookie = (request) => (request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(COOKIE+'='))?.slice(COOKIE.length+1);
 const cookieHeader = (value,maxAge) => `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
 const safeReturn = value => {
   const profile = new URLSearchParams(String(value||'').split('?')[1]||'').get('profile');

@@ -24,16 +24,16 @@
       <button data-page="shopping"><span class="lucide i-shopping-cart" aria-hidden="true"></span><span>Shopping List</span></button>
       <button data-page="notes"><span class="lucide i-receipt-text" aria-hidden="true"></span><span>Notes &amp; Reminders</span></button>
     </nav>
-    <div class="side-bottom"><span class="lucide i-lock-keyhole" aria-hidden="true"></span> Private workspace<br><small>Stored on this device</small></div>
+    <div class="side-bottom"><span class="lucide i-lock-keyhole" aria-hidden="true"></span> Private workspace<br><small>Synced across devices</small></div>
   </aside>
   <button class="scrim-local" id="scrim" aria-label="Close navigation" hidden></button><main>
     <header><div class="heading"><button id="menu-toggle" aria-label="Open navigation" aria-expanded="false"><span class="lucide i-menu" aria-hidden="true"></span></button><div><h1 id="title">Dashboard</h1><span class="muted" id="profile-name">Ann</span></div></div><div class="header-actions"><label class="theme-label"><span class="lucide i-palette" aria-hidden="true"></span> Appearance <select id="theme" aria-label="Appearance"><option value="light">Light</option><option value="dark">Dark</option><option value="custom">Custom</option></select></label><input type="color" id="accent" aria-label="Custom accent" value="#0071e3" hidden>
       <button id="add" class="primary"><span class="lucide i-plus" aria-hidden="true"></span><span id="add-label">Add transaction</span></button></div></header>
     <div id="notice" role="status" aria-live="polite"></div>
     <section id="content"></section>
-    <footer><span>Manual edition · Local storage</span><div>
+    <footer><span>Manual edition · Philippine peso</span><div>
       <form class="logout-form" method="post" action="/api/access"><input type="hidden" name="action" value="logout"><button type="submit">Sign out</button></form>
-      <button id="export"><span class="lucide i-download" aria-hidden="true"></span>Export backup</button><button id="import"><span class="lucide i-upload" aria-hidden="true"></span>Restore backup</button>
+      <button id="export"><span class="lucide i-download" aria-hidden="true"></span>Export backup</button><button id="device-backup" hidden>Export device backup</button><button id="import"><span class="lucide i-upload" aria-hidden="true"></span>Restore backup</button>
       <input id="file" type="file" accept=".json,application/json" hidden>
     </div></footer>
   </main>

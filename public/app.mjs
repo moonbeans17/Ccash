@@ -1,8 +1,7 @@
-import { categories, currencies, emptyLedger, parseMoney, validateLedger, balance, totals, validDate, groups, plannerRows, plannerTotals, profileFromSearch, profileStorageKey, paydayRange, dateInRange, personalRowsWithBills, assignListMonths, monthlyList } from './ledger.mjs';
+import { categories, emptyLedger, parseMoney, validateLedger, balance, totals, validDate, groups, plannerRows, plannerTotals, profileFromSearch, profileStorageKey, paydayRange, dateInRange, personalRowsWithBills, assignListMonths, monthlyList } from './ledger.mjs';
 
 const $ = s => document.querySelector(s);
 const profile = profileFromSearch(window.location.search);
-const key = profileStorageKey(profile);
 const profileName = profile === 'household' ? 'Household' : profile === 'wife' ? 'Real' : 'Ann';
 const personName = id => id==='wife'?'Real':'Ann';
 const escape = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10,28 +9,57 @@ const today = () => {
   const d = new Date();
   return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
 };
-let raw = null, ledger = emptyLedger(), storageOK = true;
-try {
-  raw = localStorage.getItem(key);
-  if (raw) {
-    ledger = validateLedger(JSON.parse(raw));
-    if (assignListMonths(ledger,today().slice(0,7)) && localStorage.getItem(key)===raw) {
-      const migrated=JSON.stringify(ledger);
-      localStorage.setItem(key,migrated);
-      raw=migrated;
+const profiles = ['me','wife','household'];
+const deviceLedgers = {};
+for (const id of profiles) {
+  try {
+    const raw = localStorage.getItem(profileStorageKey(id));
+    if (raw) {
+      const data = validateLedger(JSON.parse(raw));
+      assignListMonths(data,today().slice(0,7));
+      deviceLedgers[id] = data;
     }
-  }
-  else if (profile !== 'me') {
-    // Start with the household's current currency, without copying any records.
-    const ownerData = localStorage.getItem(profileStorageKey('me'));
-    if (ownerData) {
-      try {
-        const currency = JSON.parse(ownerData).currency;
-        if (currencies.includes(currency)) ledger.currency = currency;
-      } catch {}
+  } catch {}
+}
+let workspace = {}, revision = null, ledger = deviceLedgers[profile] || emptyLedger(), storageOK = false, saving = false;
+const hasData = data => ['accounts','transactions','budgets','plans','sharedBills','shopping','notes'].some(k=>data[k]?.length) || Object.keys(data.carryovers||{}).length;
+function applyWorkspace(data, etag) {
+  workspace = data;
+  revision = etag;
+  ledger = workspace[profile] || emptyLedger();
+  storageOK = true;
+}
+async function readCloud() {
+  const response = await fetch('/api/ledger', {cache:'no-store'});
+  if (!response.ok) throw new Error(response.status===401?'Sign in again to sync your finances.':'Cloud sync unavailable. Try reloading.');
+  return {data:await response.json(),etag:response.headers.get('etag')};
+}
+async function writeCloud(data, etag) {
+  const response = await fetch('/api/ledger',{method:'PUT',headers:{'Content-Type':'application/json',...(etag?{'If-Match':etag}:{'If-None-Match':'*'})},body:JSON.stringify(data)});
+  if (response.status===409) throw new Error('Another device changed the data. Reload the page and try again.');
+  if (!response.ok) throw new Error('Could not save to the cloud. Please try again.');
+  applyWorkspace(data,response.headers.get('etag'));
+}
+async function refreshCloud(migrate=false) {
+  if (saving || $('#dialog').open) return;
+  saving=true;
+  try {
+    const {data,etag}=await readCloud();
+    for (const id of profiles) { if (data[id]) { validateLedger(data[id]); assignListMonths(data[id],today().slice(0,7)); } }
+    const next={...data};
+    if (migrate) for (const id of profiles) {
+      if (!Object.hasOwn(data,id) && deviceLedgers[id] && hasData(deviceLedgers[id])) next[id]=deviceLedgers[id];
     }
-  }
-} catch { storageOK = false; }
+    if (Object.keys(next).length!==Object.keys(data).length) await writeCloud(next,etag);
+    else applyWorkspace(data,etag);
+    notice('Synced across devices.');
+    $('#device-backup').hidden = !deviceLedgers[profile] || !hasData(deviceLedgers[profile]);
+    render();
+  } catch (err) {
+    storageOK=false;
+    notice(err.message);
+  } finally { saving=false; }
+}
 document.querySelectorAll('[data-profile]').forEach(link => {
   if (link.dataset.profile === profile) link.setAttribute('aria-current', 'page');
 });
@@ -39,14 +67,11 @@ $('#profile-name').textContent = profileName;
 document.title = `CCash · ${profileName}`;
 if (profile==='household') document.querySelectorAll('nav button').forEach(b=>b.hidden=!['overview','shopping','notes'].includes(b.dataset.page));
 let page = 'overview', month = today().slice(0,7), period = 'monthly', search = '', editing = null;
-const money = n => new Intl.NumberFormat(undefined, { style:'currency', currency:ledger.currency }).format(n/100);
+const money = n => new Intl.NumberFormat('en-PH', { style:'currency', currency:'PHP' }).format(n/100);
 const decimal = n => (n/100).toFixed(2);
 const notice = s => { $('#notice').textContent = s; };
 function readProfile(id) {
-  if (id===profile) return ledger;
-  const saved=localStorage.getItem(profileStorageKey(id));
-  if (saved) return validateLedger(JSON.parse(saved));
-  return {...emptyLedger(),currency:ledger.currency};
+  return workspace[id] || (!storageOK && deviceLedgers[id]) || emptyLedger();
 }
 function sharedBills() {
   try { return readProfile('household').sharedBills || []; }
@@ -60,14 +85,13 @@ function dashboardRows(month,period) {
   try { shopping=readProfile('household').shopping||[]; } catch {}
   return personalRowsWithBills(ledger,sharedBills(),profile,month,period,shopping);
 }
-if (!storageOK) notice('Saved data could not be read. Restore a valid backup before making changes.');
-function save(next, replace = false) {
+async function save(next) {
   validateLedger(next);
-  if (!storageOK && !replace) throw new Error('Restore a valid backup before saving.');
-  if (!replace && localStorage.getItem(key) !== raw) throw new Error('Data changed in another tab. Reload before saving.');
-  const serialized = JSON.stringify(next);
-  localStorage.setItem(key, serialized);
-  raw = serialized; ledger = next; storageOK = true;
+  if (!storageOK) throw new Error('Cloud data is unavailable. Reload before saving.');
+  if (saving) throw new Error('A sync is in progress. Please try again.');
+  saving=true;
+  try { await writeCloud({...workspace,[profile]:next},revision); }
+  finally { saving=false; }
 }
 const copy = () => structuredClone(ledger);
 const options = (values, selected) => values.map(v => {
@@ -166,8 +190,6 @@ function householdDashboard() {
   try {
     const people=['me','wife'].map(id=>{
       const personal=readProfile(id);
-      const hasData=personal.accounts.length||personal.transactions.length||personal.budgets.length||(personal.plans||[]).length;
-      if (hasData && personal.currency!==ledger.currency) throw new Error('Set Ann and Real to the same currency before combining their finances.');
       const rows=personalRowsWithBills(personal,bills,id,month,'monthly',ledger.shopping||[]);
       const totals=plannerTotals(rows);
       const shared=rows.filter(r=>r.sharedBillId||r.sharedShoppingId).reduce((sum,r)=>sum+r.actual,0);
@@ -217,9 +239,7 @@ function render() {
       <div id="tx-list">${tx.map(txRow).join('') || empty('No transactions found.')}</div></div>`;
   } else if (page==='accounts') {
     html = `<div class="panel"><div class="panel-head"><h2>Your accounts</h2></div>${ledger.accounts.map(a=>`<div class="row"><div><strong>${escape(a.name)}</strong><span class="muted">Opening ${money(a.opening)}</span></div>
-      <div class="right"><strong>${money(balance(a,ledger.transactions))}</strong>${action('edit-account',a.id,'Edit')} ${action('delete-account',a.id,'Delete')}</div></div>`).join('') || empty('Create a cash, bank, or other account to track manually.')}</div>
-      <div class="panel"><h2>Currency</h2><p class="muted">All amounts use one currency. Changing it relabels amounts without converting them.</p>
-      <select id="currency" aria-label="Currency">${options(currencies,ledger.currency)}</select></div>`;
+      <div class="right"><strong>${money(balance(a,ledger.transactions))}</strong>${action('edit-account',a.id,'Edit')} ${action('delete-account',a.id,'Delete')}</div></div>`).join('') || empty('Create a cash, bank, or other account to track manually.')}</div>`;
   } else {
     html = `<div class="filter-bar"><span class="muted">Budget month</span>${monthPicker()}</div><div class="panel"><h2>Category budgets</h2>${budgetRows()}</div>`;
   }
@@ -310,7 +330,7 @@ function openForm(kind,id) {
   }
   $('#dialog-title').textContent=title; $('#fields').innerHTML=fields; $('#form-error').textContent=''; $('#dialog').showModal();
 }
-$('#form').addEventListener('submit',e=>{
+$('#form').addEventListener('submit',async e=>{
   e.preventDefault();
   try {
     const next=copy(), f=Object.fromEntries(new FormData(e.target)), {kind,id}=editing;
@@ -321,8 +341,6 @@ $('#form').addEventListener('submit',e=>{
         item.purchaseDate=f.purchaseDate; item.actual=parseMoney(f.actual,true);
         if (profile==='household') {
           item.payer=f.payer;
-          const payer=readProfile(f.payer);
-          if (item.includeExpense && (payer.accounts.length||payer.transactions.length||(payer.plans||[]).length) && payer.currency!==next.currency) throw new Error('The payer must use the household currency.');
         }
       }
       next.shopping=[...(next.shopping||[]).filter(x=>x.id!==item.id),item];
@@ -336,7 +354,6 @@ $('#form').addEventListener('submit',e=>{
       if (f.status==='paid') {
         bill.payer=f.payer; bill.paidDate=f.paidDate;
         const payerData=readProfile(f.payer);
-        if ((payerData.accounts.length||payerData.transactions.length||(payerData.plans||[]).length)&&payerData.currency!==next.currency) throw new Error('The payer must use the household currency.');
         if (f.link) {
           const link=JSON.parse(f.link);
           if (link.person!==f.payer) throw new Error('Choose the person who recorded this payment.');
@@ -368,10 +385,10 @@ $('#form').addEventListener('submit',e=>{
       next.budgets=next.budgets.filter(b=>!(b.month===month&&b.category===category));
       next.budgets.push({month,category,amount:parseMoney(f.amount)});
     }
-    save(next); if (f.listMonth) month=f.listMonth; $('#dialog').close(); notice('Saved.'); render();
+    await save(next); if (f.listMonth) month=f.listMonth; $('#dialog').close(); notice('Saved.'); render();
   } catch(err) { $('#form-error').textContent=err.message; }
 });
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
   const b=e.target.closest('button'); if (!b) return;
   if (b.dataset.page) { closeMenu(); page=b.dataset.page; notice(''); render(); return; }
   if (b.id==='add') { openForm(page==='shopping'?'shop':page==='notes'?'note':profile==='household'?'bill':page==='overview'?'plan':page==='accounts'?'account':page==='budgets'?'budget':'tx'); return; }
@@ -401,43 +418,31 @@ document.addEventListener('click',e=>{
       if (kind==='tx') next.transactions=next.transactions.filter(t=>t.id!==id);
       if (kind==='account') next.accounts=next.accounts.filter(a=>a.id!==id);
       if (kind==='budget') next.budgets=next.budgets.filter(b=>!(b.month===month&&b.category===id));
-      save(next); if (document.querySelector("#dialog").open) document.querySelector("#dialog").close(); notice('Deleted.'); render();
+      await save(next); if (document.querySelector("#dialog").open) document.querySelector("#dialog").close(); notice('Deleted.'); render();
     } catch(err) { notice(err.message); }
   }
 });
-document.addEventListener('submit',e=>{
+document.addEventListener('submit',async e=>{
   if (e.target.id!=='carryover-form') return;
   e.preventDefault();
   try {
     const next=copy();
     next.carryovers={...next.carryovers,[month+'/'+period]:parseMoney($('#carryover').value,true)};
-    save(next); notice('Carryover saved.'); render();
+    await save(next); notice('Carryover saved.'); render();
   } catch(err) { notice(err.message); }
 });
-document.addEventListener('change',e=>{
+document.addEventListener('change',async e=>{
   if (e.target.dataset.noteId) {
     try {
       const next=copy();
       const note=next.notes.find(n=>n.id===e.target.dataset.noteId);
       if (!note) throw new Error('Reminder not found.');
       note.done=e.target.checked;
-      save(next); render();
+      await save(next); render();
     } catch(err) { notice(err.message); render(); }
     return;
   }
   if (e.target.id==='month' && /^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)) { month=e.target.value; render(); }
-  if (e.target.id==='currency') {
-    const currency=e.target.value;
-    if (sharedBills().some(b=>b.status==='paid'&&b.payer===profile) && currency!==readProfile('household').currency) {
-      notice('This profile has shared payments. Keep the household currency.'); render(); return;
-    }
-    if (!ledger.transactions.length && !ledger.budgets.length && !ledger.accounts.some(a=>a.opening)) {
-      try { const next=copy(); next.currency=currency; save(next); notice('Currency saved.'); } catch(err) { notice(err.message); }
-    } else if (confirm('Change currency without converting existing amounts?')) {
-      try { const next=copy(); next.currency=currency; save(next); notice('Currency saved.'); } catch(err) { notice(err.message); }
-    }
-    render();
-  }
 });
 document.addEventListener('input',e=>{
   if (e.target.id==='search') {
@@ -445,12 +450,14 @@ document.addEventListener('input',e=>{
     $('#tx-list').innerHTML=sorted(ledger.transactions).filter(t=>[t.name,t.category].join(' ').toLowerCase().includes(search.toLowerCase())).map(txRow).join('')||empty('No transactions found.');
   }
 });
-$('#export').onclick=()=>{
-  if (!storageOK) { notice('Saved data is unreadable. Restore a valid backup first.'); return; }
-  const backup={...ledger,backupProfile:profile,...(profile==='household'?{sharedBills:ledger.sharedBills||[]}:{} )};
+function exportBackup(data, suffix='') {
+  if (!data) { notice('No data to export.'); return; }
+  const backup={...data,backupProfile:profile,...(profile==='household'?{sharedBills:data.sharedBills||[]}:{} )};
   const url=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}));
-  const a=document.createElement('a'); a.href=url; a.download='ccash-'+profileName.toLowerCase()+'-'+today()+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
-};
+  const a=document.createElement('a'); a.href=url; a.download='ccash-'+profileName.toLowerCase()+suffix+'-'+today()+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('#export').onclick=()=>exportBackup(ledger);
+$('#device-backup').onclick=()=>exportBackup(deviceLedgers[profile],'-device');
 $('#import').onclick=()=>$('#file').click();
 $('#file').onchange=async e=>{
   const file=e.target.files[0]; if (!file) return;
@@ -459,15 +466,16 @@ $('#file').onchange=async e=>{
     const next=validateLedger(JSON.parse(await file.text()));
     assignListMonths(next,today().slice(0,7));
     if ((next.backupProfile&&next.backupProfile!==profile) || (profile==='household')!==Array.isArray(next.sharedBills)) throw new Error('Choose a backup for this profile.');
-    if (confirm('Restore this backup to '+profileName+'? It replaces only this profile’s data in this browser.')) { save(next,true); notice('Backup restored.'); render(); }
+    if (confirm('Restore this backup to '+profileName+'? It replaces only this profile’s data across all devices.')) { await save(next); notice('Backup restored.'); render(); }
   } catch(err) { notice('Restore failed: '+err.message); }
   e.target.value='';
 };
-window.addEventListener('storage',e=>{
-  if(e.key===key) notice('Data changed in another tab. Reload before making changes.');
-  else if (Object.keys({me:1,wife:1,household:1}).some(p=>profileStorageKey(p)===e.key) && !$('#dialog').open) render();
-});
 render();
+$('#device-backup').hidden = !deviceLedgers[profile] || !hasData(deviceLedgers[profile]);
+notice('Connecting to private cloud storage…');
+await refreshCloud(true);
+window.addEventListener('focus',()=>refreshCloud());
+document.addEventListener('visibilitychange',()=>{if (!document.hidden) refreshCloud();});
 
 
 

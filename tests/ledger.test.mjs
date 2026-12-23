@@ -95,3 +95,9 @@ test('restore validates references and dates', () => {
   assert.deepEqual(validateLedger(emptyLedger()), emptyLedger());
 });
 
+test('all new and imported ledgers use Philippine pesos without changing amounts', () => {
+  assert.equal(emptyLedger().currency,'PHP');
+  const legacy = {...emptyLedger(),currency:'USD',accounts:[{id:'cash',name:'Cash',opening:12345}]};
+  assert.equal(validateLedger(legacy).currency,'PHP');
+  assert.equal(legacy.accounts[0].opening,12345);
+});
