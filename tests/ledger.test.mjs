@@ -101,3 +101,15 @@ test('all new and imported ledgers use Philippine pesos without changing amounts
   assert.equal(validateLedger(legacy).currency,'PHP');
   assert.equal(legacy.accounts[0].opening,12345);
 });
+
+test('budget purpose and date are saved and legacy monthly budgets still work', () => {
+  const data=emptyLedger();
+  data.budgets=[{month:'2026-12',category:'Food',amount:50000,purpose:'Groceries',date:'2026-12-15'},{month:'2026-12',category:'Transport',amount:10000}];
+  validateLedger(data);
+  const rows=plannerRows(data,'2026-12');
+  assert.equal(rows[0].name,'Groceries');
+  assert.equal(rows[0].date,'2026-12-15');
+  assert.equal(rows[1].name,'Transport');
+  data.budgets[0].date='2027-01-01';
+  assert.throws(()=>validateLedger(data));
+});

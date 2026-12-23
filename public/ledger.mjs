@@ -59,7 +59,9 @@ export function validateLedger(d) {
   for (const b of d.budgets) {
     const key = b && b.month + '/' + b.category;
     if (!b || !/^\d{4}-(0[1-9]|1[0-2])$/.test(b.month) || !categories.includes(b.category) ||
-      !amount(b.amount) || b.amount <= 0 || budgetKeys.has(key)) throw new Error('Invalid budget.');
+      !amount(b.amount) || b.amount <= 0 || budgetKeys.has(key) ||
+      (b.purpose !== undefined && !text(b.purpose)) ||
+      (b.date !== undefined && (!validDate(b.date) || b.date.slice(0,7)!==b.month))) throw new Error('Invalid budget.');
     budgetKeys.add(key);
   }
   if (d.plans !== undefined) {
@@ -137,7 +139,7 @@ export function plannerRows(ledger, month, period = 'monthly') {
   const existing = [];
   for (const b of ledger.budgets.filter(b => period === 'monthly' && b.month === month)) {
     const group = ['Bills', 'Housing'].includes(b.category) ? 'Bills' : 'Expenses';
-    existing.push({ group, name: b.category, planned: b.amount, actual: 0 });
+    existing.push({ group, name: b.purpose || b.category, date: b.date, planned: b.amount, actual: 0 });
   }
   for (const t of ledger.transactions.filter(t => dateInRange(t.date, range))) {
     const group = t.type === 'income' ? 'Income' : ['Bills', 'Housing'].includes(t.category) ? 'Bills' : 'Expenses';

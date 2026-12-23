@@ -128,6 +128,7 @@ function budgetRows() {
     const spent = monthTx().filter(t=>t.type==='expense' && t.category===b.category).reduce((s,t)=>s+t.amount,0);
     const percent = Math.min(100, Math.round(spent/b.amount*100));
     return `<div class="row"><div style="width:100%"><div class="panel-head"><strong>${escape(b.category)}</strong><span class="muted">${percent}%</span></div>
+      ${b.purpose?`<span>${escape(b.purpose)}</span>`:''}${b.date?`<span class="entry-date">${shortDate(b.date)}</span>`:''}
       <div class="progress"><span style="width:${percent}%;background:${spent>b.amount?'var(--red)':'var(--green)'}"></span></div>
       <span class="muted">${money(spent)} of ${money(b.amount)}</span>
       <div>${action('edit-budget',b.category,'Edit')} ${action('delete-budget',b.category,'Delete')}</div></div></div>`;
@@ -233,7 +234,7 @@ function notesPage() {
 }
 function render() {
   document.querySelectorAll('nav button').forEach(b=>{ b.classList.toggle('active',b.dataset.page===page); b.setAttribute('aria-current',b.dataset.page===page?'page':'false'); });
-  $('#title').textContent = page==='shopping'?'Shopping List':page==='notes'?'Notes & Reminders':profile==='household'?'Household':page==='overview'?'Dashboard':page[0].toUpperCase()+page.slice(1);
+  $('#title').textContent = page==='shopping'?'Shopping List':page==='notes'?'Notes & Reminders':page==='budgets'?'Budget (Expenses)':profile==='household'?'Household':page==='overview'?'Dashboard':page[0].toUpperCase()+page.slice(1);
   $('#add-label').textContent = page==='shopping'?'Add item':page==='notes'?'Add note':profile==='household'?'Add shared bill':page==='accounts'?'Add account':page==='budgets'?'Set budget':page==='overview'?'Quick add':'Add transaction';
   let html = '';
   if (page==='shopping') {
@@ -343,6 +344,8 @@ function openForm(kind,id) {
     const b=ledger.budgets.find(b=>b.month===month && b.category===id);
     title=b?'Edit budget':'Set monthly budget';
     fields=select('Category','category',categories,b?.category||'Food')+
+      field('For','purpose',b?.purpose||'','text','maxlength="120"')+
+      field('Date','date',b?.date||(today().startsWith(month)?today():month+'-01'),'date',`min="${paydayRange(month,'monthly').start}" max="${paydayRange(month,'monthly').end}"`)+
       field('Limit','amount',b?decimal(b.amount):'','text','inputmode="decimal"');
     if (b) fields=fields.replace('<select name="category">','<select name="category" disabled>');
   }
@@ -405,7 +408,8 @@ $('#form').addEventListener('submit',async e=>{
       const category=id||f.category;
       if (!id && next.budgets.some(b=>b.month===month&&b.category===category)) throw new Error('A budget already exists for that category.');
       next.budgets=next.budgets.filter(b=>!(b.month===month&&b.category===category));
-      next.budgets.push({month,category,amount:parseMoney(f.amount)});
+      if (!validDate(f.date)||!f.date.startsWith(month)) throw new Error('Choose a date in the selected budget month.');
+      next.budgets.push({month,category,purpose:f.purpose.trim(),date:f.date,amount:parseMoney(f.amount)});
     }
     await save(next); $('#dialog').close(); notice('Saved.'); render();
   } catch(err) { $('#form-error').textContent=err.message; }
