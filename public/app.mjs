@@ -252,14 +252,15 @@ function openForm(kind,id) {
   if (kind==='tx' && !ledger.accounts.length) {
     notice('Create an account first.'); page='accounts'; render(); openForm('account'); return;
   }
-  editing = {kind,id};
+  editing = {kind,id,month};
   const field = (label,name,value,type='text',extra='') => `<label>${label}<input name="${name}" type="${type}" value="${escape(value)}" ${extra} required></label>`;
   const select = (label,name,values,value) => `<label>${label}<select name="${name}">${options(values,value)}</select></label>`;
+  const listMonth = value => `<p class="muted">Month: ${new Date(value+'-01T12:00:00').toLocaleDateString('en-PH',{month:'long',year:'numeric'})}</p>`;
   let fields='', title='';
   if (kind==='shop' || kind==='purchase') {
     const item=(ledger.shopping||[]).find(x=>x.id===id);
     title=kind==='purchase'?'Mark purchased':item?'Edit shopping item':'Add shopping item';
-    fields=field('List month','listMonth',item?.month||month,'month')+field('Item name','name',item?.name||'','text','maxlength="120"')+
+    fields=listMonth(item?.month||month)+field('Item name','name',item?.name||'','text','maxlength="120"')+
       field('Estimated cost','estimate',decimal(item?.estimate||0),'text','inputmode="decimal"')+
       select('Priority','priority',['Low','Medium','High'],item?.priority||'Medium')+
       select('Preferred payday','payday',[['monthly','Any payday'],['15','15th payday'],['30','30th payday']],item?.payday||'monthly')+
@@ -271,7 +272,7 @@ function openForm(kind,id) {
   } else if (kind==='note') {
     const item=(ledger.notes||[]).find(x=>x.id===id);
     title=item?'Edit note or reminder':'Add note or reminder';
-    fields=field('Notes month','listMonth',item?.month||month,'month')+field('Title','name',item?.name||'','text','maxlength="120"')+
+    fields=listMonth(item?.month||month)+field('Title','name',item?.name||'','text','maxlength="120"')+
       `<label>Notes<textarea name="body" rows="5" maxlength="4000">${escape(item?.body||'')}</textarea></label><label>Reminder date (optional)<input type="date" name="dueDate" value="${escape(item?.dueDate||'')}"></label>`+
       select('Priority','priority',['Low','Medium','High'],item?.priority||'Medium')+
       `<label class="check-option"><input type="checkbox" name="done" ${item?.done?'checked':''}>Completed</label>`;
@@ -336,7 +337,7 @@ $('#form').addEventListener('submit',async e=>{
     const next=copy(), f=Object.fromEntries(new FormData(e.target)), {kind,id}=editing;
     if (kind==='shop' || kind==='purchase') {
       const existing=(next.shopping||[]).find(x=>x.id===id);
-      const item={id:existing?.id||crypto.randomUUID(),month:f.listMonth,name:f.name.trim(),estimate:parseMoney(f.estimate,true),priority:f.priority,payday:f.payday,status:f.status,includeExpense:!!f.includeExpense};
+      const item={id:existing?.id||crypto.randomUUID(),month:existing?.month||editing.month,name:f.name.trim(),estimate:parseMoney(f.estimate,true),priority:f.priority,payday:f.payday,status:f.status,includeExpense:!!f.includeExpense};
       if (f.status==='purchased') {
         item.purchaseDate=f.purchaseDate; item.actual=parseMoney(f.actual,true);
         if (profile==='household') {
@@ -346,7 +347,7 @@ $('#form').addEventListener('submit',async e=>{
       next.shopping=[...(next.shopping||[]).filter(x=>x.id!==item.id),item];
     } else if (kind==='note') {
       const existing=(next.notes||[]).find(x=>x.id===id);
-      const item={id:existing?.id||crypto.randomUUID(),month:f.listMonth,name:f.name.trim(),body:f.body,priority:f.priority,dueDate:f.dueDate,done:!!f.done};
+      const item={id:existing?.id||crypto.randomUUID(),month:existing?.month||editing.month,name:f.name.trim(),body:f.body,priority:f.priority,dueDate:f.dueDate,done:!!f.done};
       next.notes=[...(next.notes||[]).filter(x=>x.id!==item.id),item];
     } else if (kind==='bill' || kind==='payment') {
       const existing=(next.sharedBills||[]).find(b=>b.id===id);
@@ -385,7 +386,7 @@ $('#form').addEventListener('submit',async e=>{
       next.budgets=next.budgets.filter(b=>!(b.month===month&&b.category===category));
       next.budgets.push({month,category,amount:parseMoney(f.amount)});
     }
-    await save(next); if (f.listMonth) month=f.listMonth; $('#dialog').close(); notice('Saved.'); render();
+    await save(next); $('#dialog').close(); notice('Saved.'); render();
   } catch(err) { $('#form-error').textContent=err.message; }
 });
 document.addEventListener('click',async e=>{
