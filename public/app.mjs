@@ -1,3 +1,4 @@
+import { readState, saveLocal, syncWorkspace, clearLocal, pending, Conflict } from './sync.mjs?v=1';
 import { categories, emptyLedger, parseMoney, validateLedger, balance, totals, validDate, groups, plannerRows, plannerTotals, profileFromSearch, profileStorageKey, paydayRange, dateInRange, personalRowsWithBills, assignListMonths, monthlyList } from './ledger.mjs?v=8';
 
 const $ = s => document.querySelector(s);
@@ -21,50 +22,51 @@ for (const id of profiles) {
     }
   } catch {}
 }
-let workspace = {}, revision = null, ledger = deviceLedgers[profile] || emptyLedger(), storageOK = false, saving = false;
+let workspace={}, ledger=deviceLedgers[profile]||emptyLedger(), storageOK=false, saving=false, localState=null;
+let connection='Checking', conflict=false;
 const hasData = data => ['accounts','transactions','budgets','plans','sharedBills','shopping','notes'].some(k=>data[k]?.length) || Object.keys(data.carryovers||{}).length;
-function applyWorkspace(data, etag) {
-  workspace = data;
-  revision = etag;
-  ledger = workspace[profile] || emptyLedger();
-  storageOK = true;
+function applyState(state) {
+  localState=state;
+  storageOK=!!state;
+  workspace=state?.data||{};
+  ledger=workspace[profile]||emptyLedger();
 }
-async function readCloud() {
-  const response = await fetch('/api/ledger', {cache:'no-store'});
-  if (!response.ok) throw new Error(response.status===401?'Sign in again to sync your finances.':'Cloud sync unavailable. Try reloading.');
-  const payload=await response.json();
-  return {data:payload.data,etag:payload.revision};
+function monitor() {
+  $('#connection').textContent=connection;
+  $('#connection').dataset.status=connection.toLowerCase();
+  $('#sync-status').textContent=conflict?'Sync conflict · device changes saved.':pending(localState)?'Changes saved on this device · pending sync.':localState?.lastSync?'Synced across devices.':'Connect once to enable offline editing.';
+  $('#resolve-sync').hidden=!conflict;
 }
-async function writeCloud(data, etag) {
-  const response = await fetch('/api/ledger',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data,revision:etag})});
-  if (response.status===409) return false;
-  if (!response.ok) throw new Error('Could not save to the cloud. Please try again.');
-  applyWorkspace(data,(await response.json()).revision);
-  return true;
+async function scheduleSync() {
+  try {
+    const registration=await navigator.serviceWorker?.ready;
+    await registration?.sync?.register('ccash-sync');
+  } catch {}
 }
-async function refreshCloud(migrate=false) {
-  if (saving || $('#dialog').open) return;
+async function refreshCloud(migrate=false,resolution) {
+  if(saving||$('#dialog').open)return;
   saving=true;
   try {
-    const {data,etag}=await readCloud();
-    for (const id of profiles) { if (data[id]) { validateLedger(data[id]); assignListMonths(data[id],today().slice(0,7)); } }
-    const next={...data};
-    if (migrate) for (const id of profiles) {
-      if (!Object.hasOwn(data,id) && deviceLedgers[id] && hasData(deviceLedgers[id])) next[id]=deviceLedgers[id];
-    }
-    if (Object.keys(next).length!==Object.keys(data).length) {
-      if (!await writeCloud(next,etag)) throw new Error('Cloud changed during migration. Reload to sync.');
-    }
-    else applyWorkspace(data,etag);
+    const state=await readState();
+    applyState(state);
+    if(!navigator.onLine){connection='Offline';render();return;}
+    connection='Syncing';monitor();
+    const legacy=migrate?Object.fromEntries(Object.entries(deviceLedgers).filter(([,data])=>hasData(data))):{};
+    applyState(await syncWorkspace(legacy,resolution));
+    conflict=false;
+    connection='Online';
     notice('');
-    $('#sync-status').textContent='Synced across devices.';
-    $('#device-backup').hidden = !deviceLedgers[profile] || !hasData(deviceLedgers[profile]);
+    $('#device-backup').hidden=!deviceLedgers[profile]||!hasData(deviceLedgers[profile]);
     render();
-  } catch (err) {
-    storageOK=false;
-    $('#sync-status').textContent='';
-    notice(err.message);
-  } finally { saving=false; }
+  } catch(error) {
+    conflict=error instanceof Conflict;
+    connection=conflict?'Online':error.message.includes('Sign in again')?'Sign in required':'Offline';
+    if(error.message.includes('Sign in again'))notice(error.message);
+    if(!storageOK)notice('Connect and sign in once before offline editing.');
+  } finally {
+    saving=false;
+    monitor();
+  }
 }
 document.querySelectorAll('[data-profile]').forEach(link => {
   if (link.dataset.profile === profile) link.setAttribute('aria-current', 'page');
@@ -93,18 +95,17 @@ function dashboardRows(month,period) {
 }
 async function save(next) {
   validateLedger(next);
-  if (!storageOK) throw new Error('Cloud data is unavailable. Reload before saving.');
-  if (saving) throw new Error('A sync is in progress. Please try again.');
+  if(!storageOK)throw new Error('Connect and sign in once before saving offline.');
+  if(saving)throw new Error('Sync is in progress. Try again in a moment.');
   saving=true;
-  try {
-    if (await writeCloud({...workspace,[profile]:next},revision)) return;
-    const latest=await readCloud();
-    const dependencies=profile==='household'?profiles:[profile,'household'];
-    if (dependencies.some(id=>JSON.stringify(workspace[id])!==JSON.stringify(latest.data[id])) || !await writeCloud({...latest.data,[profile]:next},latest.etag)) {
-      throw new Error('A related record changed on another device. Refresh before trying again.');
-    }
-  }
-  finally { saving=false; }
+  try{
+    applyState(await saveLocal(workspace,{...workspace,[profile]:next}));
+    connection=navigator.onLine?'Online':'Offline';
+    monitor();
+    scheduleSync();
+  }finally{saving=false;}
+  // The dialog closes before the queued refresh needs to render.
+  setTimeout(()=>refreshCloud(),0);
 }
 const copy = () => structuredClone(ledger);
 const options = (values, selected) => values.map(v => {
@@ -553,8 +554,25 @@ $('#theme-toggle').addEventListener('click',()=>{
 });
 render();
 $('#device-backup').hidden = !deviceLedgers[profile] || !hasData(deviceLedgers[profile]);
-$('#sync-status').textContent='Connecting to private cloud storage…';
+monitor();
 await refreshCloud(true);
+render();
+window.addEventListener('online',()=>refreshCloud());
+window.addEventListener('offline',()=>{connection='Offline';monitor();});
+navigator.serviceWorker?.addEventListener('message',event=>{if(event.data==='ccash-synced')refreshCloud();});
+setInterval(()=>{if(!document.hidden)refreshCloud();},30000);
+$('#sync-retry').onclick=()=>refreshCloud();
+$('#resolve-sync').addEventListener('click',event=>{
+  const resolution=event.target.dataset.resolution;
+  if(resolution&&confirm(resolution==='device'?'Use this device’s edits for conflicting records?':'Use cloud edits for conflicting records?'))refreshCloud(false,resolution);
+});
+$('.logout-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!navigator.onLine){notice('Connect to the internet before signing out.');return;}
+  await refreshCloud();
+  try{await clearLocal();event.target.submit();}
+  catch(error){notice(error.message);}
+});
 window.addEventListener('focus',()=>refreshCloud());
 document.addEventListener('visibilitychange',()=>{if (!document.hidden) refreshCloud();});
 

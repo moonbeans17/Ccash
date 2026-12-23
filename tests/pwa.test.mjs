@@ -17,11 +17,11 @@ test('manifest points to correctly sized app icons',async()=>{
 test('service worker leaves protected APIs and writes on the network',async()=>{
   const listeners={};
   const source=await readFile(new URL('../public/sw.js',import.meta.url),'utf8');
-  runInNewContext(source,{
+  runInNewContext(source.replace(/^import[^\n]*\n/,''),{
     URL,
     self:{location:{origin:'https://ccash.test'},addEventListener:(name,fn)=>{listeners[name]=fn;}},
     fetch:()=>Promise.reject(new Error('offline')),
-    caches:{match:async url=>url}
+    caches:{match:async url=>url==='/__ccash_offline_shell'?undefined:url}
   });
   const request=(path,method='GET',mode='navigate')=>{
     let response;
@@ -31,5 +31,5 @@ test('service worker leaves protected APIs and writes on the network',async()=>{
   assert.equal(await request('/?profile=me'),'/offline.html');
   assert.equal(request('/api/ledger'),undefined);
   assert.equal(request('/api/access','POST'),undefined);
-  assert.equal(request('/app.mjs','GET','cors'),undefined);
+  assert.equal(request('/api/ledger','GET','cors'),undefined);
 });

@@ -29,7 +29,7 @@ const safeReturn = value => {
   return ['me','wife','household'].includes(profile)?'/?profile='+profile:'/';
 };
 const redirect = (location,headers={}) => new Response(null,{status:303,headers:{...responseHeaders,Location:location,...headers}});
-const html = (body,status=200) => new Response(body,{status,headers:{...responseHeaders,'Content-Type':'text/html; charset=utf-8','X-Frame-Options':'DENY','Referrer-Policy':'same-origin'}});
+const html = (body,status=200,extra={}) => new Response(body,{status,headers:{...responseHeaders,...extra,'Content-Type':'text/html; charset=utf-8','X-Frame-Options':'DENY','Referrer-Policy':'same-origin'}});
 async function loginPage(returnTo,error='',status=200) {
   const template=await readFile(join(process.cwd(),'private','login.html'),'utf8');
   return html(template.replace('{{RETURN_TO}}',safeReturn(returnTo)).replace('{{LOGIN_ERROR}}',error),status);
@@ -50,7 +50,7 @@ export default {
     if (request.method==='GET'||request.method==='HEAD') {
       if (validSession(cookie(request),secret)) {
         const body=await readFile(join(process.cwd(),'private','index.html'),'utf8');
-        return html(request.method==='HEAD'?null:body);
+        return html(request.method==='HEAD'?null:body,200,{'X-CCash-Offline-Shell':'1'});
       }
       return loginPage(url.pathname+url.search);
     }
