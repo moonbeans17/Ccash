@@ -319,8 +319,10 @@ function openForm(kind,id) {
     const item=(ledger.plans||[]).find(p=>p.id===id);
     title=item?'Edit planner item':'Add planner item';
     editing.group=item?.group||id;
+    const billNames=['Electric','Water','Internet','Rent'];
+    if (item && !billNames.includes(item.name)) billNames.push(item.name);
     fields=`<p class="muted">Section: ${escape(editing.group)}</p>`+
-      field('Name','name',item?.name||'','text','maxlength="120"')+
+      (editing.group==='Bills'?`<label>Name<select name="name" required>${options([['','Select bill'],...billNames],item?.name||'')}</select></label>`:field('Name','name',item?.name||'','text','maxlength="120"'))+
       field('Entry / payment date','date',item?.date||(!item?defaultDate():''),'date')+
       field('Planned amount','planned',decimal(item?.planned||0),'text','inputmode="decimal"')+
       field('Actual amount','actual',decimal(item?.actual||0),'text','inputmode="decimal"');
