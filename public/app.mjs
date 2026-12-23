@@ -317,7 +317,7 @@ function openForm(kind,id) {
     if (bill) fields+=action('delete-bill',bill.id,'Delete bill');
   } else if (kind==='plan') {
     const item=(ledger.plans||[]).find(p=>p.id===id);
-    title=item?'Edit planner item':'Add planner item';
+    title=item?'Edit Item':'Add Item';
     editing.group=item?.group||id;
     const billNames=['Electric','Water','Internet','Rent'];
     if (item && !billNames.includes(item.name)) billNames.push(item.name);
